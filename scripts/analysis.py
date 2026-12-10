@@ -1,3 +1,4 @@
+# eda -- creates 5 pngs, w/ associated csvs, writes to outputs folder
 import matplotlib
 matplotlib.use("Agg")
 
@@ -8,15 +9,23 @@ import numpy as np
 import common as K
 import config as cfg
 
+def plot_group_lines(ax, x, t): # one ln / headln grp
+    groups = list(cfg.GROUPS)
+    i = 0
+    while i < len(groups):
+        g = groups[i]
+        ax.plot(x, t[g], color=cfg.GROUP_COLORS[g], marker=cfg.GROUP_MARKERS[g], label=g)
+        i += 1
 
-def fig_denial_by_year(df):
-    t = (df[df.race_group.isin(cfg.GROUPS)]
+def fig_denial_by_year(df): # line chart
+    t = (df[df.race_group.isin(cfg.GROUPS)] 
          .groupby(["year", "race_group"])["denied"].mean().mul(100).unstack())
     K.save_table(t.round(2).reset_index(), "eda_denial_rate_by_group_year.csv")
 
     fig, ax = plt.subplots(figsize=(7.5, 4.2))
-    for g in cfg.GROUPS:
-        ax.plot(t.index, t[g], color=cfg.GROUP_COLORS[g], marker=cfg.GROUP_MARKERS[g], label=g)
+
+    plot_group_lines(ax, t.index, t)
+
     ax.set_xticks(list(t.index))
     ax.set_ylim(0, t.max().max() * 1.15)
     ax.yaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
@@ -27,7 +36,7 @@ def fig_denial_by_year(df):
     K.save(fig, "eda_1_denial_rate_by_group_year.png")
 
 
-def fig_denial_by_dti(df):
+def fig_denial_by_dti(df): # line chart
     d = df[df.race_group.isin(cfg.GROUPS)]
     t = d.groupby(["dti_bin", "race_group"], observed=True)["denied"].mean().mul(100).unstack()
     n = d.groupby(["dti_bin", "race_group"], observed=True).size().unstack()
@@ -36,8 +45,9 @@ def fig_denial_by_dti(df):
 
     fig, ax = plt.subplots(figsize=(7.5, 4.2))
     x = np.arange(len(t.index))
-    for g in cfg.GROUPS:
-        ax.plot(x, t[g], color=cfg.GROUP_COLORS[g], marker=cfg.GROUP_MARKERS[g], label=g)
+    
+    plot_group_lines(ax, x, t)
+    
     ax.set_xticks(x, t.index)
     ax.yaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
     ax.set_title("Denial rate within the same debt-to-income band")
@@ -46,7 +56,7 @@ def fig_denial_by_dti(df):
     K.save(fig, "eda_2_denial_rate_by_dti_group.png")
 
 
-def fig_missing(con):
+def fig_missing(con): # bar chart
     m = con.execute("""
         SELECT race_group,
                sum(pct_dropped_complete_case * n) / sum(n) AS pct_dropped  -- weighted by group size
@@ -63,7 +73,7 @@ def fig_missing(con):
     K.save(fig, "eda_3_missing_data_by_group.png")
 
 
-def fig_rate(con):
+def fig_rate(con): # line chart
     r = con.execute("SELECT * FROM mortgage_rates WHERE rate_date >= DATE '2018-01-01' ORDER BY 1").df()
     annual = con.execute("""
         SELECT year(rate_date) AS year, round(avg(rate_30yr), 2) AS avg_rate_30yr
@@ -72,8 +82,12 @@ def fig_rate(con):
     K.save_table(annual, "eda_mortgage_rate_by_year.csv")
 
     fig, ax = plt.subplots(figsize=(7.5, 3.6))
-    for y in cfg.YEARS:
+    years = list(cfg.YEARS)
+    i = 0
+    while i < len(years):
+        y = years[i]
         ax.axvspan(np.datetime64(f"{y}-01-01"), np.datetime64(f"{y}-12-31"), color="#257de0", alpha=0.08, lw=0)
+        i += 1
     ax.plot(r.rate_date, r.rate_30yr, color=K.INK, linewidth=1.6)
     ax.yaxis.set_major_formatter(mtick.PercentFormatter(decimals=0))
     ax.set_ylim(0, r.rate_30yr.max() * 1.1)
@@ -82,15 +96,18 @@ def fig_rate(con):
     K.save(fig, "eda_4_mortgage_rate.png")
 
 
-def fig_volume(df):
+def fig_volume(df): # grouped bar chart
     t = df.groupby(["year", "state"]).size().unstack()
     K.save_table(t.reset_index(), "eda_sample_size_by_year_state.csv")
     fig, ax = plt.subplots(figsize=(7.5, 3.6))
     x, w = np.arange(len(t.index)), 0.38
     colors = {"NJ": "#257de0", "NY": "#f47230"}
-    for i, s in enumerate(t.columns):
+    i = 0
+    while i < len(t.columns):
+        s = t.columns[i]
         bars = ax.bar(x + (i - 0.5) * (w + 0.03), t[s] / 1000, width=w, color=colors.get(s, "#666666"), label=s)
         ax.bar_label(bars, fmt="%.0fk", padding=2, color=K.INK, fontsize=8)
+        i += 1
     ax.set_xticks(x, t.index)
     ax.grid(axis="x", visible=False)
     ax.set_title("Applications in the analysis sample")
@@ -105,8 +122,8 @@ def main():
     con = K.connect()
     print(f"Analysis sample: {len(df):,} rows, overall denial rate {df.denied.mean():.2%}")
 
-    stats = df[["denied", "income_k", "loan_amount", "property_value", "ltv",
-                "tract_minority_pct", "tract_income_pct"]].describe().T.round(2)
+    #summary stats
+    stats = df[["denied", "income_k", "loan_amount", "property_value", "ltv", "tract_minority_pct", "tract_income_pct"]].describe().T.round(2)
     K.save_table(stats.reset_index(names="variable"), "eda_summary_statistics.csv")
 
     fig_denial_by_year(df)

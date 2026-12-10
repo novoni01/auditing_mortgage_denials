@@ -54,7 +54,7 @@ def main():
     while i < len(paths):
         path = paths[i]
         with open(path, "rb") as f:
-            rows = -1  # start at -1 so the header line isn't counted
+            rows = -1  
             line = f.readline()
             while line:
                 rows += 1

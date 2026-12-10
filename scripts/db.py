@@ -5,25 +5,17 @@ import pandas as pd
 
 import config as cfg
 
-
-def q(col):
-    """Quote a raw column name (several contain hyphens)."""
-    return f'"{col}"'
-
-
-def num(col):
-    """Text -> number. 'NA', 'Exempt' and blanks become NULL."""
-    return f"TRY_CAST({q(col)} AS DOUBLE)"
-
+def num(col): #make na and exempt and blanks null
+    return f'TRY_CAST("{col}" AS DOUBLE)'
 
 def code(col):
-    return f"TRY_CAST({q(col)} AS INTEGER)"
+    return f'TRY_CAST("{col}" AS INTEGER)'
 
 
 def main():
     con = duckdb.connect(str(cfg.DB_PATH))
 
-    # ------------------------------------------------------------ raw_lar
+    #RAWLAR
     print("Loading raw CSVs ...")
     con.execute(f"""
         CREATE OR REPLACE TABLE raw_lar AS
@@ -35,7 +27,7 @@ def main():
     if leaked:
         print("  note: these post-decision fields are not in the download:", leaked)
 
-    # ------------------------------------------------------------ mortgage_rates
+    #MORTAGERATES
     con.execute(f"""
         CREATE OR REPLACE TABLE mortgage_rates AS
         SELECT CAST(observation_date AS DATE) AS rate_date,
@@ -44,7 +36,7 @@ def main():
         WHERE TRY_CAST(MORTGAGE30US AS DOUBLE) IS NOT NULL
     """)
 
-    # ------------------------------------------------------------ applications
+    #APPS
     print("Building applications ...")
     con.execute(f"""
         CREATE OR REPLACE TABLE applications AS
@@ -77,7 +69,7 @@ def main():
             END                                     AS race_group,
             CASE WHEN applicant_age IN ('8888', 'NA') OR applicant_age IS NULL
                  THEN 'unknown' ELSE applicant_age END AS age_bin,
-            CASE WHEN {q('co-applicant_sex')} = '5' THEN 0 ELSE 1 END AS co_applicant,
+            CASE WHEN "co-applicant_sex" = '5' THEN 0 ELSE 1 END AS co_applicant,
 
             -- the loan they asked for
             {code('loan_type')}                     AS loan_type,
@@ -120,8 +112,7 @@ def main():
         FROM raw_lar
     """)
 
-    # ------------------------------------------------------------ census_tracts
-    # Keyed by (year, census_tract): 2019 uses 2010 tract boundaries, 2022+ uses 2020 ones.
+    #CENSUS TRACTS
     con.execute(f"""
         CREATE OR REPLACE TABLE census_tracts AS
         SELECT {code('activity_year')}                         AS year,
@@ -139,11 +130,18 @@ def main():
         GROUP BY 1, 2
     """)
 
-    # ------------------------------------------------------------ lenders
+    #LENDERS
     names = []
-    for path in sorted(cfg.RAW.glob("filers_*.json")):
-        for inst in json.loads(path.read_text()).get("institutions", []):
+    paths = sorted(cfg.RAW.glob("filers_*.json"))
+    i = 0
+    while i < len(paths):
+        institutions = json.loads(paths[i].read_text()).get("institutions", [])
+        j = 0
+        while j < len(institutions):
+            inst = institutions[j]
             names.append((inst["lei"], inst["name"]))
+            j += 1
+        i += 1
     lender_names = pd.DataFrame(names, columns=["lei", "name"]).drop_duplicates("lei")  # noqa: F841
     con.execute("""
         CREATE OR REPLACE TABLE lenders AS
@@ -152,12 +150,15 @@ def main():
         GROUP BY a.lei
     """)
 
-    # ------------------------------------------------------------ sample funnel
+    #SAMPLE FUNNEL
     print("Filtering to the analysis sample ...")
     funnel, where = [], "TRUE"
     prev = con.execute("SELECT count(*) FROM applications").fetchone()[0]
     funnel.append(("All downloaded records", prev, 0))
-    for label, cond in cfg.SAMPLE_FILTERS + cfg.COMPLETE_CASE:
+    steps = cfg.SAMPLE_FILTERS + cfg.COMPLETE_CASE
+    i = 0
+    while i < len(steps):
+        label, cond = steps[i]
         where = f"{where} AND ({cond})"
         n = con.execute(f"""
             SELECT count(*) FROM applications a
@@ -165,13 +166,14 @@ def main():
         """).fetchone()[0]
         funnel.append((label, n, prev - n))
         prev = n
+        i += 1
     funnel_df = pd.DataFrame(funnel, columns=["step", "rows_remaining", "rows_dropped"])
     con.execute("CREATE OR REPLACE TABLE sample_funnel AS SELECT * FROM funnel_df")
 
     scope = " AND ".join(f"({c})" for _, c in cfg.SAMPLE_FILTERS)
     complete = " AND ".join(f"({c})" for _, c in cfg.COMPLETE_CASE)
 
-    # Top lenders by volume in the training years (never look at the test year for this).
+    #top lenders
     train_years = ", ".join(map(str, cfg.TRAIN_YEARS))
     con.execute(f"""
         CREATE OR REPLACE TEMP TABLE top_lenders AS
@@ -197,7 +199,7 @@ def main():
         WHERE {scope} AND {complete}
     """)
 
-    # ------------------------------------------------------------ report tables
+    # report tabsl
     funnel_df.to_csv(cfg.OUTPUTS / "sample_funnel.csv", index=False)
 
     con.execute("""
@@ -206,7 +208,7 @@ def main():
         FROM raw_lar GROUP BY 1, 2 ORDER BY 1, 2
     """).df().to_csv(cfg.OUTPUTS / "raw_row_counts.csv", index=False)
 
-    # Missing data among in-scope applications, BEFORE the complete-case drop.
+    #mmising
     con.execute(f"""
         SELECT a.year, a.race_group, count(*) AS n,
                round(100 * avg((a.dti_bin IS NULL)::INT), 2)                   AS pct_missing_dti,
@@ -228,13 +230,16 @@ def main():
         FROM model_sample GROUP BY 1, 2 ORDER BY 1, 2
     """).df().to_csv(cfg.OUTPUTS / "sample_summary_by_group.csv", index=False)
 
-    # ------------------------------------------------------------ print a summary
     print("\nSample funnel:")
     print(funnel_df.to_string(index=False))
     print("\nTables in", cfg.DB_PATH.name)
-    for (name,) in con.execute("SELECT table_name FROM duckdb_tables() WHERE NOT temporary ORDER BY 1").fetchall():
+    tables = con.execute("SELECT table_name FROM duckdb_tables() WHERE NOT temporary ORDER BY 1").fetchall()
+    i = 0
+    while i < len(tables):
+        (name,) = tables[i]
         n = con.execute(f"SELECT count(*) FROM {name}").fetchone()[0]
         print(f"  {name:<16} {n:>12,} rows")
+        i += 1
     print("\nmodel_sample by year:")
     print(con.execute("""
         SELECT year, count(*) AS n, round(100 * avg(denied), 2) AS denial_rate_pct

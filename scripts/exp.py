@@ -10,28 +10,29 @@ from sklearn.base import clone
 from sklearn.calibration import calibration_curve
 from sklearn.ensemble import HistGradientBoostingClassifier
 from sklearn.metrics import average_precision_score, confusion_matrix, roc_auc_score
-from sklearn.model_selection import train_test_split
 
 import common as K
 import config as cfg
-import odds                   
+import odds
 from model import MODELS, make_pipeline
 
-REF = cfg.REFERENCE_GROUP
 BLUE = cfg.GROUP_COLORS["White"]
 
 
 # EDA STATS
 def chi_square(df):
-    """Is denial independent of group? Cramer's V says how strong the link is (0 = none, 1 = perfect)."""
     d = df[df.race_group.isin(cfg.GROUPS)]
     rows = []
-    for label, part in [(str(y), d[d.year == y]) for y in sorted(d.year.unique())] + [("all years", d)]:
+    parts = [(str(y), d[d.year == y]) for y in sorted(d.year.unique())] + [("all years", d)]
+    i = 0
+    while i < len(parts):
+        label, part = parts[i]
         table = pd.crosstab(part.race_group, part.denied)
         chi2, p, dof, _ = chi2_contingency(table)
         n = table.to_numpy().sum()
         rows.append({"year": label, "n": int(n), "chi2": chi2, "dof": dof, "p_value": p,
                      "cramers_v": np.sqrt(chi2 / (n * (min(table.shape) - 1)))})
+        i += 1
     K.save_table(pd.DataFrame(rows).round(4), "stats_chi_square.csv")
 
 
@@ -48,21 +49,29 @@ def distributions(df):
     K.save_table(t.round(3).reset_index(), "stats_distributions_by_group.csv")
 
     fig, axes = plt.subplots(1, 2, figsize=(7.5, 3.4))
-    for ax, col, title in [(axes[0], "income_k", "Income ($ thousands)"), (axes[1], "ltv", "Loan-to-value (%)")]:
+    panels = [(axes[0], "income_k", "Income ($ thousands)"), (axes[1], "ltv", "Loan-to-value (%)")]
+    groups = list(cfg.GROUPS)
+    i = 0
+    while i < len(panels):
+        ax, col, title = panels[i]
         box = ax.boxplot([d.loc[d.race_group == g, col] for g in cfg.GROUPS], showfliers=False,
                          patch_artist=True, widths=0.55, medianprops={"color": K.INK})
-        for patch, g in zip(box["boxes"], cfg.GROUPS):
+        boxes = box["boxes"]
+        j = 0
+        while j < len(boxes):
+            patch, g = boxes[j], groups[j]
             patch.set(facecolor=cfg.GROUP_COLORS[g], alpha=0.75, edgecolor=K.INK)
+            j += 1
         ax.set_xticks(range(1, len(cfg.GROUPS) + 1), cfg.GROUPS)
         ax.grid(axis="x", visible=False)
         ax.set_title(title)
+        i += 1
     fig.suptitle("Applicant finances by group (boxes = middle 50%, outliers hidden)", x=0.01, ha="left", fontsize=10)
     fig.tight_layout()
     K.save(fig, "eda_6_distributions_by_group.png")
 
 
 def correlations(df):
-    """Spearman rank correlation, because income and loan size are heavily skewed."""
     cols = ["denied"] + K.NUMERIC
     corr = df[cols].corr(method="spearman")
     K.save_table(corr.round(3).reset_index(names="variable"), "stats_correlation.csv")
@@ -72,11 +81,15 @@ def correlations(df):
     ax.set_xticks(range(len(cols)), cols, rotation=45, ha="right")
     ax.set_yticks(range(len(cols)), cols)
     ax.grid(False)
-    for i in range(len(cols)):
-        for j in range(len(cols)):
+    i = 0
+    while i < len(cols):
+        j = 0
+        while j < len(cols):
             v = corr.iat[i, j]
             ax.text(j, i, f"{v:.2f}", ha="center", va="center", fontsize=7,
                     color="white" if abs(v) > 0.6 else K.INK)
+            j += 1
+        i += 1
     fig.colorbar(im, ax=ax, shrink=0.8)
     ax.set_title("Spearman correlation between numeric features and denial")
     K.save(fig, "eda_7_correlation.png")
@@ -84,25 +97,28 @@ def correlations(df):
 
 # EXPLORE ALTS
 def rolling_validation(df):
-    """Train on earlier years, test on the next one. The time-ordered version of cross-validation."""
     years = sorted(cfg.TRAIN_YEARS + [cfg.TEST_YEAR])
     rows = []
-    for i in range(1, len(years)):
+    model_items = list(MODELS.items())
+    i = 1
+    while i < len(years):
         train, test = df[df.year.isin(years[:i])], df[df.year == years[i]]
-        for name, (features, model) in MODELS.items():
+        j = 0
+        while j < len(model_items):
+            name, (features, model) = model_items[j]
             pipe = make_pipeline(clone(model), features).fit(train[features], train[K.TARGET])
             p = pipe.predict_proba(test[features])[:, 1]
             rows.append({"train_years": "-".join(map(str, (years[0], years[i - 1]))) if i > 1 else str(years[0]),
                          "test_year": years[i], "model": name, "n_train": len(train),
                          "roc_auc": roc_auc_score(test[K.TARGET], p),
                          "pr_auc": average_precision_score(test[K.TARGET], p)})
-        print(f"  rolling validation: tested on {years[i]}")
+            j += 1
+        print(f"rolling validation: tested on {years[i]}")
+        i += 1
     K.save_table(pd.DataFrame(rows).round(4), "experiments_rolling_validation.csv")
 
 
-def tuning(df):
-    """Gradient boosting settings, compared on 2024 after training on 2022-2023. The test year is
-    reported for information only; it is never used to pick the setting."""
+def tuning(df): #gb
     fit_years, val_year = cfg.TRAIN_YEARS[:-1], cfg.TRAIN_YEARS[-1]
     fit, val, test = df[df.year.isin(fit_years)], df[df.year == val_year], df[df.year == cfg.TEST_YEAR]
     base = dict(max_iter=300, learning_rate=0.08, random_state=cfg.RANDOM_STATE)
@@ -115,7 +131,10 @@ def tuning(df):
         "balanced class weights": {**base, "class_weight": "balanced"},
     }
     rows = []
-    for label, params in settings.items():
+    setting_items = list(settings.items())
+    i = 0
+    while i < len(setting_items):
+        label, params = setting_items[i]
         pipe = make_pipeline(HistGradientBoostingClassifier(**params), K.FEATURES).fit(fit[K.FEATURES], fit[K.TARGET])
         p_val = pipe.predict_proba(val[K.FEATURES])[:, 1]
         p_test = pipe.predict_proba(test[K.FEATURES])[:, 1]
@@ -125,14 +144,13 @@ def tuning(df):
                      "validation_pr_auc": average_precision_score(val[K.TARGET], p_val),
                      "validation_f1": K.evaluate(val[K.TARGET], p_val, thr)["f1"],
                      "test_roc_auc_not_used_for_choice": roc_auc_score(test[K.TARGET], p_test)})
+        i += 1
     t = pd.DataFrame(rows)
     t["chosen_on_validation"] = t.validation_roc_auc == t.validation_roc_auc.max()
     K.save_table(t.round(4), "experiments_tuning.csv")
 
 
 def ablation(df):
-    """Remove one group of features at a time. If the false-positive gap shrinks when the
-    neighborhood features go, they were acting as a stand-in for race."""
     neighborhood = ["tract_minority_pct", "tract_income_pct", "log_msa_income", "state"]
     finances = ["dti_bin", "ltv", "log_income", "log_loan_amount", "log_property_value"]
     variants = {
@@ -142,11 +160,12 @@ def ablation(df):
         "without underwriting system and channel": [f for f in K.FEATURES if f not in ("aus", "channel")],
         "finances only": finances,
     }
-    train_all, test = df[df.year.isin(cfg.TRAIN_YEARS)], df[df.year == cfg.TEST_YEAR]
-    train, val = train_test_split(train_all, test_size=0.15, stratify=train_all[K.TARGET],
-                                  random_state=cfg.RANDOM_STATE)
+    train, val, test = K.split_sample(df)
     rows = []
-    for label, features in variants.items():
+    variant_items = list(variants.items())
+    i = 0
+    while i < len(variant_items):
+        label, features = variant_items[i]
         pipe = make_pipeline(clone(MODELS["hgb"][1]), features).fit(train[features], train[K.TARGET])
         thr = K.best_f1_threshold(val[K.TARGET], pipe.predict_proba(val[features])[:, 1])
         p = pipe.predict_proba(test[features])[:, 1]
@@ -156,7 +175,8 @@ def ablation(df):
                      "test_roc_auc": roc_auc_score(test[K.TARGET], p),
                      "test_f1": K.evaluate(test[K.TARGET], p, thr)["f1"],
                      **{f"fpr_{g}": fpr[g] for g in cfg.GROUPS},
-                     "largest_fpr_gap_vs_white": float((fpr - fpr[REF]).abs().max())})
+                     "largest_fpr_gap_vs_white": K.fpr_gap(rates)})
+        i += 1
     K.save_table(pd.DataFrame(rows).round(4), "experiments_ablation.csv")
 
 
@@ -170,16 +190,20 @@ def error_analysis(df):
     # confusion matrices, with "approve everyone" as the floor
     rows = [{"model": "approve everyone", "true_negative": int((y == 0).sum()), "false_positive": 0,
              "false_negative": int((y == 1).sum()), "true_positive": 0}]
-    for name, thr in zip(metrics.model, metrics.threshold):
+    names = list(metrics.model)
+    thrs = list(metrics.threshold)
+    i = 0
+    while i < len(names):
+        name, thr = names[i], thrs[i]
         tn, fp, fn, tp = confusion_matrix(y, (test[f"p_{name}"] >= thr).astype(int)).ravel()
         rows.append({"model": name, "true_negative": tn, "false_positive": fp, "false_negative": fn, "true_positive": tp})
+        i += 1
     cm = pd.DataFrame(rows)
     cm["accuracy"] = (cm.true_negative + cm.true_positive) / len(y)
     cm["denials_caught"] = cm.true_positive / (cm.true_positive + cm.false_negative)
     K.save_table(cm.round(4), "experiments_confusion.csv")
 
-    best = metrics.sort_values("validation_roc_auc").model.iloc[-1]
-    thr = float(metrics.loc[metrics.model == best, "threshold"].iloc[0])
+    best, thr = K.best_model(metrics)
     test = test.assign(pred=(test[f"p_{best}"] >= thr).astype(int))
 
     # where the best model goes wrong, by debt-to-income band
@@ -222,7 +246,6 @@ def error_analysis(df):
 
 #SENSITIVITY
 def build_sample(con, year, keep_government_loans=False, keep_missing=False):
-    """Rebuild the analysis sample for one year under a different rule (same SQL as db.py)."""
     filters = [c for label, c in cfg.SAMPLE_FILTERS if not (keep_government_loans and "loan_type" in c)]
     complete = [c for label, c in cfg.COMPLETE_CASE
                 if not (keep_missing and any(k in c for k in ("dti_bin", "ltv", "income_k", "property_value")))]
@@ -242,13 +265,16 @@ def build_sample(con, year, keep_government_loans=False, keep_missing=False):
     d["log_income"] = np.log(d.income_k.where(d.income_k > 0) * 1000)
     d["log_loan_amount"] = np.log(d.loan_amount.where(d.loan_amount > 0))
     d["log_property_value"] = np.log(d.property_value.where(d.property_value > 0))
-    for col in ("ltv", "log_income", "log_loan_amount", "log_property_value"):
+    fill_cols = ("ltv", "log_income", "log_loan_amount", "log_property_value")
+    i = 0
+    while i < len(fill_cols):
+        col = fill_cols[i]
         d[col] = d[col].fillna(d[col].median())      # only matters when keep_missing is on
+        i += 1
     return d
 
 
 def sensitivity(df):
-    """Refit the adjusted regression for the test year under four different choices."""
     year = cfg.TEST_YEAR
     main = df[df.year == year]
     con = K.connect()
@@ -269,7 +295,9 @@ def sensitivity(df):
         ("keeping rows with missing finances", mis.assign(lender_bucket=bucket(mis, cfg.TOP_N_LENDERS)), base + " + missing_finances"),
     ]
     out = []
-    for label, data, formula in specs:
+    i = 0
+    while i < len(specs):
+        label, data, formula = specs[i]
         m = odds.fit(formula, odds.pool_constant_lenders(data))
         t = odds.group_odds_ratios(m)
         t.insert(0, "specification", label)
@@ -278,14 +306,14 @@ def sensitivity(df):
         t["converged"] = bool(m.mle_retvals["converged"])
         out.append(t)
         print(f"  sensitivity: {label} ({len(data):,} rows)")
+        i += 1
     t = pd.concat(out, ignore_index=True)
     K.save_table(t[t.race_group.isin(cfg.GROUPS)].round(4), "experiments_sensitivity.csv")
 
 
 def main():
     K.style()
-    df = K.load_sample()
-    df["dti_bin"] = df["dti_bin"].astype(str)
+    df = K.load_sample(dti_as_text=True)
 
     print("A. EDA statistics")
     chi_square(df)

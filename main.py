@@ -3,15 +3,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 STEPS = [
-    (1, "data.py", "download HMDA, lender names and mortgage rates"),
-    (2, "db.py", "Clean the data and build data/hmda.duckdb"),
-    (3, "analysis.py", "Exploratory figures and tables"),
-    (4, "odds.py", "Adjusted odds of denial by group and year"),
-    (5, "model.py", "Baseline and ML models (train 2022-2024, test 2025)"),
-    (6, "audit.py", "Fairness audit and accuracy-versus-fairness curve"),
-    (7, "exp.py", "Statistical tests, tuning, ablation, error analysis, sensitivity"),
+    (1, "data.py", "download data"),
+    (2, "db.py", "clean + build data/hmda.duckdb"),
+    (3, "analysis.py", "eda"),
+    (4, "odds.py", "adjusted denial odds"),
+    (5, "model.py", "baseline and ML models"),
+    (6, "audit.py", "fairness audit"),
+    (7, "exp.py", "statistical tests, tuning, ablation, error analysis, sensitivity"),
 ]
-
 
 def main():
     parser = argparse.ArgumentParser(description="Run the mortgage-denial audit pipeline.")
@@ -22,8 +21,11 @@ def main():
     args = parser.parse_args()
 
     if args.list:
-        for n, script, what in STEPS:
+        i = 0
+        while i < len(STEPS):
+            n, script, what = STEPS[i]
             print(f"  {n}. {script:<20} {what}")
+            i += 1
         return
 
     numbers = [n for n, _, _ in STEPS]
@@ -32,12 +34,15 @@ def main():
         sys.exit(f"Step must be between {numbers[0]} and {numbers[-1]}.")
 
     started = time.time()
-    for n, script, what in STEPS:
+    i = 0
+    while i < len(STEPS):
+        n, script, what = STEPS[i]
+        i += 1         
         if n not in chosen:
             continue
         print(f"\n===== Step {n} of {len(STEPS)}: {what} ({script}) =====", flush=True)
         t = time.time()
-        # sys.executable = the same Python (and installed packages) that is running main.py
+
         result = subprocess.run([sys.executable, str(ROOT / "scripts" / script)], cwd=ROOT)
         if result.returncode != 0:
             sys.exit(f"\nStep {n} ({script}) failed. Fix the error above, then run:  "

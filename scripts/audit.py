@@ -13,19 +13,18 @@ import config as cfg
 REF = cfg.REFERENCE_GROUP
 
 
-def fpr_gap(rates):
-    """Largest false-positive-rate gap between any headline group and White applicants."""
-    r = rates.loc[[g for g in cfg.GROUPS if g in rates.index], "false_positive_rate"]
-    return float((r - r[REF]).abs().max())
-
-
 def audit_all_models(val, test, metrics):
     out = []
-    for name, thr in zip(metrics.model, metrics.threshold):
+    names = list(metrics.model)
+    thrs = list(metrics.threshold)
+    i = 0
+    while i < len(names):
+        name, thr = names[i], thrs[i]
         r = K.group_rates(test.denied, (test[f"p_{name}"] >= thr).astype(int), test.race_group)
         r["fpr_ratio_vs_white"] = r.false_positive_rate / r.loc[REF, "false_positive_rate"]
         r["fpr_gap_vs_white"] = r.false_positive_rate - r.loc[REF, "false_positive_rate"]
         out.append(r.reset_index().assign(model=name))
+        i += 1
     return pd.concat(out, ignore_index=True)
 
 
@@ -39,17 +38,22 @@ def equalising_thresholds(val, col, base_thr):
 def tradeoff(val, test, col, base_thr):
     group_thr = equalising_thresholds(val, col, base_thr)
     rows = []
-    for alpha in np.linspace(0, 1, 11):          # 0 = one cut-off for all, 1 = fully equalised
+    alphas = np.linspace(0, 1, 11)# 0= 1 cut-off for all, 1= equalised
+    i = 0
+    while i < len(alphas):
+        alpha = alphas[i]
         thr = test.race_group.map(lambda g: (1 - alpha) * base_thr + alpha * group_thr[g])
         pred = (test[col] >= thr).astype(int)
         rates = K.group_rates(test.denied, pred, test.race_group)
+
         rows.append({"alpha": round(alpha, 1),
-                     "fpr_gap": fpr_gap(rates),
+                     "fpr_gap": K.fpr_gap(rates),
                      "accuracy": accuracy_score(test.denied, pred),
                      "precision": precision_score(test.denied, pred, zero_division=0),
                      "recall": recall_score(test.denied, pred, zero_division=0),
                      "f1": f1_score(test.denied, pred, zero_division=0),
                      **{f"fpr_{g}": rates.loc[g, "false_positive_rate"] for g in cfg.GROUPS}})
+        i += 1
     thr_table = pd.DataFrame({"race_group": list(group_thr), "equalised_threshold": list(group_thr.values())})
     thr_table["single_threshold"] = base_thr
     return pd.DataFrame(rows), thr_table
@@ -105,8 +109,7 @@ def main():
     audit = audit_all_models(val, test, metrics)
     K.save_table(audit.round(4), "fairness_by_group.csv")
 
-    best = metrics.sort_values("validation_roc_auc").model.iloc[-1]   # chosen on validation, not test
-    base_thr = float(metrics.loc[metrics.model == best, "threshold"].iloc[0])
+    best, base_thr = K.best_model(metrics)   
     curve, thresholds = tradeoff(val, test, f"p_{best}", base_thr)
     K.save_table(curve.round(4), "fairness_tradeoff.csv")
     K.save_table(thresholds.round(4), "fairness_thresholds.csv")
