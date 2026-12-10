@@ -1,5 +1,3 @@
-"""Helpers shared by the analysis scripts: loading the sample, feature lists,
-metrics, and one chart style so every figure looks like it belongs together."""
 import duckdb
 import matplotlib.pyplot as plt
 import numpy as np
@@ -9,21 +7,12 @@ from sklearn.metrics import (average_precision_score, f1_score, precision_recall
 
 import config as cfg
 
-# ---------------------------------------------------------------- features
-# Model inputs. Race, ethnicity, sex and age are deliberately NOT here: the
-# predictive models never see a protected characteristic. (The regression in
-# 04_odds_ratios.py does use race, because there the point is to measure it.)
-#
-# preapproval_requested is also left out. HMDA only allows that flag on records
-# whose outcome is originated / approved-not-accepted / preapproval denied, so it
-# is partly determined by the outcome itself (a leak), even though it sounds
-# like something known up front.
 NUMERIC = ["ltv", "log_income", "log_loan_amount", "log_property_value", "co_applicant",
            "tract_minority_pct", "tract_income_pct", "log_msa_income"]
 CATEGORICAL = ["dti_bin", "term_bucket", "conforming", "aus", "channel", "state", "lender_bucket"]
 FEATURES = NUMERIC + CATEGORICAL
-BASELINE_FEATURES = ["dti_bin"]          # the debt-to-income-only baseline
-TARGET = "denied"                        # 1 = denied, 0 = approved
+BASELINE_FEATURES = ["dti_bin"]        
+TARGET = "denied"                  
 
 
 def connect(read_only=True):
@@ -33,13 +22,13 @@ def connect(read_only=True):
 def load_sample():
     """The cleaned analysis sample as a pandas DataFrame."""
     con = connect()
-    df = con.execute("SELECT * FROM model_sample ORDER BY app_id").df()   # fixed order = reproducible splits
+    df = con.execute("SELECT * FROM model_sample ORDER BY app_id").df()   
     con.close()
     df["dti_bin"] = pd.Categorical(df["dti_bin"], categories=cfg.DTI_ORDER, ordered=True)
     return df
 
 
-# ---------------------------------------------------------------- metrics
+#METRICS
 def best_f1_threshold(y_true, p):
     """Probability cut-off that maximises F1. Always chosen on validation data, never on test."""
     precision, recall, thresholds = precision_recall_curve(y_true, p)

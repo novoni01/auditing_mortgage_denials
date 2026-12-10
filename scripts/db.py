@@ -1,17 +1,3 @@
-"""Step 3: clean the raw files and load them into data/hmda.duckdb.
-
-    python scripts/02_build_db.py
-
-Tables it creates (re-running rebuilds all of them from data/raw/):
-  raw_lar          every downloaded row, untouched, all columns as text
-  mortgage_rates   weekly 30-year fixed rate from FRED
-  lenders          one row per lender (LEI, name, application count)
-  census_tracts    one row per tract per year (tract boundaries changed in 2022)
-  applications     one cleaned, typed row per application, no post-decision fields
-  model_sample     the filtered, complete-case rows the analysis uses
-  sample_funnel    row counts after every filter (for the report)
-It also writes the report tables to outputs/.
-"""
 import json
 
 import duckdb

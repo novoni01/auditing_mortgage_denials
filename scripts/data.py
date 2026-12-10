@@ -1,8 +1,3 @@
-"""Downloads, for every state and year in config.py:
-  * hmda_<STATE>_<YEAR>.csv     every HMDA application record for that state-year
-  * filers_<STATE>_<YEAR>.json  lender names (the CSV only has the lender's LEI code)
-plus mortgage30us.csv, the weekly 30-year fixed mortgage rate from FRED.
-"""
 import sys,time,requests
 
 import config as cfg
@@ -53,7 +48,7 @@ def main():
     print("30-year fixed mortgage rate (FRED series MORTGAGE30US)")
     download(cfg.FRED_CSV_URL, cfg.RAW / "mortgage30us.csv")
 
-    print("\nRow counts (write these down for the Data section of the report):")
+    print("\nRow counts per downloaded file:")
     paths = sorted(cfg.RAW.glob("hmda_*.csv"))
     i = 0
     while i < len(paths):

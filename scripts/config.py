@@ -1,42 +1,27 @@
-"""Shared settings for every script. Change things here, not inside the scripts.
-
-Every path is built from the repo root, so the scripts work no matter which
-folder you run them from.
-"""
 from pathlib import Path
 
-# ---------------------------------------------------------------- paths
 ROOT = Path(__file__).resolve().parents[1]
-RAW = ROOT / "data" / "raw"              # downloads, never edited by hand
-PROCESSED = ROOT / "data" / "processed"  # model predictions etc.
-FIGURES = ROOT / "figures"               # PNGs for the reports
-OUTPUTS = ROOT / "outputs"               # CSV tables for the reports
-DB_PATH = ROOT / "data" / "hmda.duckdb"  # the one DuckDB file
+RAW = ROOT / "data" / "raw"          
+PROCESSED = ROOT / "data" / "processed"  
+FIGURES = ROOT / "figures"              
+OUTPUTS = ROOT / "outputs"             
+DB_PATH = ROOT / "data" / "hmda.duckdb" 
 
-for _p in (RAW, PROCESSED, FIGURES, OUTPUTS):
-    _p.mkdir(parents=True, exist_ok=True)
+for _p in (RAW, PROCESSED, FIGURES, OUTPUTS): _p.mkdir(parents=True, exist_ok=True)
 
-# ---------------------------------------------------------------- scope
+#SCOPE
 STATES = ["NY", "NJ"]
 YEARS = [2019, 2022, 2023, 2024, 2025]
 TRAIN_YEARS = [2022, 2023, 2024]
 TEST_YEAR = 2025
 RANDOM_STATE = 439
 
-# ---------------------------------------------------------------- data links
 HMDA_CSV_URL = "https://ffiec.cfpb.gov/v2/data-browser-api/view/csv"
 HMDA_FILERS_URL = "https://ffiec.cfpb.gov/v2/data-browser-api/view/filers"
 FRED_CSV_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=MORTGAGE30US"
 
-# ---------------------------------------------------------------- sample
-# Which applications count as "a comparable mortgage decision".
-# Each entry is (label for the funnel table, SQL condition on `applications`).
-# They are applied in order and the row count after each one is saved,
-# so the report can show exactly what was dropped and why.
+#SAMPLE
 SAMPLE_FILTERS = [
-    # 7 and 8 are the outcomes of preapproval requests. They must be kept: a lender
-    # codes a denied preapproval as 7, never 3, so dropping them would make every
-    # preapproval application in the sample look approved (a hidden leak).
     ("Lender made a decision (approved or denied, including preapproval requests)",
      "action_taken IN (1, 2, 3, 7, 8)"),
     ("Home purchase", "loan_purpose = 1"),
@@ -47,8 +32,7 @@ SAMPLE_FILTERS = [
     ("Not business purpose, not open-end, not reverse",
      "business_purpose = 2 AND open_end = 2 AND reverse_mortgage = 2"),
 ]
-# Rows that pass the filters above but are missing a control variable are
-# dropped last (complete-case analysis). Counts are saved per race group.
+
 COMPLETE_CASE = [
     ("Has debt-to-income ratio", "dti_bin IS NOT NULL"),
     ("Has valid loan-to-value (0-150%)", "ltv IS NOT NULL AND ltv > 0 AND ltv <= 150"),
@@ -58,14 +42,9 @@ COMPLETE_CASE = [
     ("Has census tract data", "tract_minority_pct IS NOT NULL AND tract_income_pct IS NOT NULL AND tract_income_pct > 0"),
 ]
 
-# Lenders with fewer applications than the top N (in the training years)
-# are pooled into one "OTHER" bucket for the lender control.
 TOP_N_LENDERS = 25
 
-# ---------------------------------------------------------------- leakage
-# Fields that are only known AFTER the decision, or that record the decision
-# itself. They must never be model inputs. 02_build_db.py leaves them out of
-# the `applications` table entirely so they cannot leak by accident.
+#LEAKAGE
 POST_DECISION_FIELDS = [
     "interest_rate", "rate_spread", "hoepa_status", "total_loan_costs",
     "total_points_and_fees", "origination_charges", "discount_points",
@@ -73,8 +52,8 @@ POST_DECISION_FIELDS = [
     "denial_reason-1", "denial_reason-2", "denial_reason-3", "denial_reason-4",
 ]
 
-# ---------------------------------------------------------------- groups
-GROUPS = ["White", "Black", "Hispanic", "Asian"]   # the four that get headline numbers
+#GROUPS
+GROUPS = ["White", "Black", "Hispanic", "Asian"]   
 REFERENCE_GROUP = "White"
 GROUP_COLORS = {"White": "#257de0", "Black": "#f47230", "Hispanic": "#00b894", "Asian": "#6a4ce2"}
 GROUP_MARKERS = {"White": "o", "Black": "s", "Hispanic": "^", "Asian": "D"}

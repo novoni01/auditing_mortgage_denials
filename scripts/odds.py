@@ -1,15 +1,3 @@
-"""Step 5: do racial/ethnic gaps in denial remain after controls?
-
-    python scripts/04_odds_ratios.py
-
-This is the EXPLANATORY half of the project (it uses race on purpose):
-  A. one logistic regression per year, with and without controls ->
-     odds of denial for each group relative to White applicants
-  B. one pooled regression with a group x "after the rate shock" interaction ->
-     a formal test of whether the adjusted gaps changed after 2019
-An odds ratio of 1.5 means 1.5 times the odds of denial of an otherwise
-similar White applicant. Nothing here is used for prediction.
-"""
 import warnings
 
 import matplotlib

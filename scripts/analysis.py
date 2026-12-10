@@ -1,12 +1,6 @@
-"""Step 4: exploratory data analysis. Five figures and their underlying tables.
-
-    python scripts/03_eda.py
-
-Every figure has a matching CSV in outputs/ so the exact numbers can be quoted.
-"""
 import matplotlib
-
 matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mtick
 import numpy as np

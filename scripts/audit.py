@@ -1,20 +1,6 @@
-"""Step 7: fairness audit of the predictive models, and what fixing it costs.
-
-    python scripts/06_fairness.py        (run 05_models.py first)
-
-The models never saw race. This script asks whether their mistakes still fall
-unevenly, using the false-positive rate: among applicants the lender actually
-APPROVED, what share does the model wrongly flag for denial?
-  A. false-positive rate by group, for every model, on the 2025 test year
-  B. mitigation: give each group its own cut-off so its false-positive rate
-     matches White applicants', then slide from "no fix" to "full fix" and
-     record what happens to accuracy -> the accuracy-versus-fairness curve
-  C. which features the best model relies on (proxy check)
-Cut-offs are always chosen on validation data and scored on the test year.
-"""
 import matplotlib
-
 matplotlib.use("Agg")
+
 import matplotlib.pyplot as plt
 import matplotlib.ticker as mtick
 import numpy as np

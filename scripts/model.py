@@ -1,16 +1,3 @@
-"""Step 6: predictive models that never see race.
-
-    python scripts/05_models.py
-
-Trains on 2022-2024 and tests on 2025 (a time split: the model is always
-scored on a year it has never seen). Four models, simplest first:
-  baseline   logistic regression on debt-to-income band only  <- the bar to beat
-  logistic   logistic regression on every feature
-  rf         random forest
-  hgb        gradient-boosted trees
-A random 15% of the training years is held out as a validation set. It is used
-only to pick each model's probability cut-off, so the 2025 test set is touched once.
-"""
 import pandas as pd
 from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
