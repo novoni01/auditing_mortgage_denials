@@ -1,0 +1,15 @@
+step,rows_remaining,rows_dropped
+All downloaded records,4183259,0
+"Lender made a decision (approved or denied, including preapproval requests)",3023120,1160139
+Home purchase,1321420,1701700
+Conventional loan (not FHA/VA/USDA),1100268,221152
+First lien,1064799,35469
+Owner-occupied principal residence,883757,181042
+"1-4 unit, site-built home",854756,29001
+"Not business purpose, not open-end, not reverse",822088,32668
+Has debt-to-income ratio,808400,13688
+Has valid loan-to-value (0-150%),801768,6632
+Has positive income,791124,10644
+Has property value and loan amount,789320,1804
+Has loan term and applicant age,788875,445
+Has census tract data,779982,8893

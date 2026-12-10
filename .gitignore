@@ -1,0 +1,17 @@
+# Data is rebuilt by the scripts, and is too big for GitHub
+data/raw/
+data/processed/
+data/*.duckdb
+data/*.duckdb.wal
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/

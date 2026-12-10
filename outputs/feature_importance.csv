@@ -1,0 +1,16 @@
+feature,auc_drop,std,model
+dti_bin,0.12674,0.00125,hgb
+log_property_value,0.04578,0.00128,hgb
+lender_bucket,0.04352,0.00289,hgb
+aus,0.02843,0.00086,hgb
+tract_minority_pct,0.02293,0.00203,hgb
+ltv,0.01956,0.00136,hgb
+channel,0.01726,0.00195,hgb
+log_income,0.00535,0.00106,hgb
+tract_income_pct,0.00476,0.00033,hgb
+log_loan_amount,0.00465,0.00158,hgb
+co_applicant,0.00344,0.00049,hgb
+state,0.00131,0.00033,hgb
+term_bucket,0.00071,0.00035,hgb
+conforming,0.00016,0.00016,hgb
+log_msa_income,-0.00421,0.00107,hgb
