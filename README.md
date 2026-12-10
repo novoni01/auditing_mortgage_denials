@@ -25,12 +25,16 @@ ml models and baseline model which trains on 2022-2024 and tests on 2025:
 the cost of closing false-positive gaps:
     python scripts/audit.py    
 
+statistical tests, tuning, feature ablation, error analysis and sensitivity checks: 
+    python scripts/exp.py
+
 ## NOTES:
     all figures are written to `figures/`
     all tables are written to `outputs/`
     `scripts/config.py` holds all states, years and sample rules
 
 ## data info
+
 - HMDA loan-level data: 
     https://ffiec.cfpb.gov/data-browser/
 
@@ -39,3 +43,9 @@ the cost of closing false-positive gaps:
 
 - 30-year fixed mortgage rate: 
     https://fred.stlouisfed.org/series/MORTGAGE30US
+
+## general: what you need
+- Python 3.10 or newer
+- internet connection: step 1 downloads about 1.6 GB of public data into data/raw
+- about 3 GB of free disk space
+- run time: about 8 minutes after the download

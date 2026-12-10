@@ -1,5 +1,3 @@
-# python main.py --from 3            run after changing the EDA script
-
 import argparse, subprocess, sys, time
 from pathlib import Path
 
@@ -11,6 +9,7 @@ STEPS = [
     (4, "odds.py", "Adjusted odds of denial by group and year"),
     (5, "model.py", "Baseline and ML models (train 2022-2024, test 2025)"),
     (6, "audit.py", "Fairness audit and accuracy-versus-fairness curve"),
+    (7, "exp.py", "Statistical tests, tuning, ablation, error analysis, sensitivity"),
 ]
 
 

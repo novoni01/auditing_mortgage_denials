@@ -1,0 +1,6 @@
+features,n_features,test_roc_auc,test_f1,fpr_White,fpr_Black,fpr_Hispanic,fpr_Asian,largest_fpr_gap_vs_white
+all features,15,0.8133,0.4707,0.0149,0.0532,0.0252,0.0167,0.0383
+without neighborhood,11,0.8092,0.4832,0.0085,0.0205,0.0117,0.0081,0.0119
+without lender,14,0.79,0.473,0.0125,0.0541,0.0232,0.0166,0.0416
+without underwriting system and channel,13,0.798,0.4693,0.0121,0.0442,0.0191,0.0153,0.0321
+finances only,5,0.7366,0.473,0.0102,0.0271,0.013,0.0101,0.0169

@@ -1,0 +1,6 @@
+model,true_negative,false_positive,false_negative,true_positive,accuracy,denials_caught
+approve everyone,130190,0,10601,0,0.9247,0.0
+baseline,129182,1008,7126,3475,0.9422,0.3278
+logistic,128414,1776,6945,3656,0.9381,0.3449
+rf,128180,2010,6710,3891,0.9381,0.367
+hgb,127904,2286,6636,3965,0.9366,0.374

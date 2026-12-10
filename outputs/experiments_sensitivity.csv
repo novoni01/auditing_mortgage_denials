@@ -1,0 +1,13 @@
+specification,race_group,odds_ratio,ci_low,ci_high,p_value,n,denial_rate,converged
+main specification,Asian,1.269,1.18,1.3647,0.0,140791,0.0753,True
+main specification,Black,1.3427,1.2144,1.4845,0.0,140791,0.0753,True
+main specification,Hispanic,1.3896,1.2835,1.5044,0.0,140791,0.0753,True
+50 largest lenders instead of 25,Asian,1.2554,1.1665,1.3511,0.0,140791,0.0753,True
+50 largest lenders instead of 25,Black,1.3707,1.2388,1.5167,0.0,140791,0.0753,True
+50 largest lenders instead of 25,Hispanic,1.3853,1.2784,1.5012,0.0,140791,0.0753,True
+"adding FHA, VA and USDA loans",Asian,1.2962,1.2152,1.3825,0.0,169520,0.0856,True
+"adding FHA, VA and USDA loans",Black,1.3928,1.2911,1.5026,0.0,169520,0.0856,True
+"adding FHA, VA and USDA loans",Hispanic,1.2834,1.2031,1.369,0.0,169520,0.0856,True
+keeping rows with missing finances,Asian,1.2393,1.1562,1.3285,0.0,146412,0.0799,True
+keeping rows with missing finances,Black,1.3588,1.2336,1.4967,0.0,146412,0.0799,True
+keeping rows with missing finances,Hispanic,1.3701,1.2694,1.4789,0.0,146412,0.0799,True

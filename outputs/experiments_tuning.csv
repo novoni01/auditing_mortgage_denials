@@ -1,0 +1,7 @@
+setting,validation_roc_auc,validation_pr_auc,validation_f1,test_roc_auc_not_used_for_choice,chosen_on_validation
+"current (300 trees, rate 0.08)",0.8182,0.5023,0.4718,0.8001,False
+shallow trees (max_depth 3),0.8175,0.4967,0.4662,0.8003,False
+bigger leaves (min 200 rows),0.8224,0.5065,0.4727,0.7972,True
+"slow and long (600 trees, rate 0.03)",0.8207,0.5069,0.4746,0.8001,False
+"fast and short (100 trees, rate 0.2)",0.8192,0.5011,0.4698,0.8029,False
+balanced class weights,0.82,0.5052,0.4749,0.7947,False
